@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ibn Battuta's Travels 1325-1354</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&family=Lora:ital@0;1&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --parchment: #f4e4c1;
+            --ink: #2c2416;
+            --ink-light: #5a4e3a;
+            --border: #8b7355;
+            --highlight: #c17817;
+            --morocco: #8b0000;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Crimson Pro', Georgia, serif;
+            background: var(--parchment);
+            color: var(--ink);
+            overflow-x: hidden;
+        }
+        
+        .container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #8b6914 0%, #c17817 100%);
+            color: white;
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .subtitle {
+            font-size: 1rem;
+            font-style: italic;
+            font-family: 'Lora', serif;
+            opacity: 0.95;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        #map { width: 100%; height: 100%; }
+        
+        .controls {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            max-width: 350px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        
+        .control-section {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid #e0d4b8;
+        }
+        
+        .control-section:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        
+        .section-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--highlight);
+            margin-bottom: 1rem;
+        }
+        
+        .journey-grid {
+            display: grid;
+            gap: 0.75rem;
+        }
+        
+        .journey-btn {
+            padding: 0.75rem;
+            background: white;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        
+        .journey-btn:hover {
+            border-color: var(--highlight);
+            background: #fdfcfa;
+            transform: translateX(2px);
+        }
+        
+        .journey-btn.active {
+            background: var(--highlight);
+            color: white;
+            border-color: var(--highlight);
+        }
+        
+        .journey-btn-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .journey-btn-dates {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            font-style: italic;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 1rem;
+            left: 1rem;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.97);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            max-width: 250px;
+        }
+        
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--highlight);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 3px;
+            margin-right: 0.75rem;
+            border-radius: 2px;
+        }
+        
+        .info-box {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 999;
+            background: rgba(139, 120, 20, 0.95);
+            color: white;
+            padding: 1.25rem;
+            border-radius: 8px;
+            max-width: 300px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+        }
+        
+        .info-box h3 {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .info-box p {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 0.5rem;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            background: white;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-family: 'Lora', serif;
+        }
+        
+        .popup-header {
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: var(--highlight);
+            font-size: 1.1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e0d4b8;
+        }
+        
+        .popup-context {
+            font-size: 0.9rem;
+            font-style: italic;
+            color: var(--ink-light);
+            margin-bottom: 0.75rem;
+        }
+        
+        .popup-citation {
+            line-height: 1.7;
+            font-size: 0.95rem;
+            margin-bottom: 0.75rem;
+            padding-left: 1rem;
+            border-left: 3px solid var(--highlight);
+            font-style: italic;
+        }
+        
+        .popup-meta {
+            font-size: 0.85rem;
+            color: var(--ink-light);
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid #e0d4b8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Ibn Battuta's Travels (1325-1354)</h1>
+            <p class="subtitle">117,000 km across Africa, Asia & Iberia • Mobility Policies of the Medieval Islamic World</p>
+        </header>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <div class="controls">
+                <div class="control-section">
+                    <div class="section-title">Select Journeys</div>
+                    <div class="journey-grid" id="journeyButtons"></div>
+                </div>
+                
+                <div class="control-section">
+                    <div class="section-title">About the Travels</div>
+                    <p style="font-size: 0.9rem; line-height: 1.6;">
+                        Ibn Battuta (1304-1368/69) traveled more than any explorer in pre-modern history. 
+                        His <em>Rihla</em> documents mobility regimes, trade networks, and political 
+                        boundaries across the medieval Islamic world (Dar al-Islam).
+                    </p>
+                </div>
+            </div>
+            
+            <div class="legend">
+                <div class="legend-title">Journey Routes</div>
+                <div id="legendContent"></div>
+            </div>
+            
+            <div class="info-box">
+                <h3>Click any location marker</h3>
+                <p>View Ibn Battuta's observations about mobility restrictions, border controls, 
+                   captive exchanges, and travel regulations in the 14th century.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Journey Data - Based on your images and historical sources
+        const journeys = [
+            {
+                id: 'hajj_1325',
+                name: "First Hajj Journey",
+                dates: "1325-1327",
+                color: "#e74c3c",
+                description: "Tangier → Mecca via North Africa and Egypt",
+                places: [
+                    {
+                        name: "Tangier",
+                        coords: [35.7595, -5.8340],
+                        context: "Birthplace; departure point June 1325",
+                        citation: "Ibn Battuta set off from his home town at the age of 21 to perform a hajj (pilgrimage) to Mecca, a journey that would ordinarily take sixteen months."
+                    },
+                    {
+                        name: "Tunis",
+                        coords: [36.8065, 10.1815],
+                        context: "Hafsid Sultanate; stayed 2 months",
+                        citation: "For safety, Ibn Battuta usually joined a caravan to reduce the risk of being robbed."
+                    },
+                    {
+                        name: "Alexandria",
+                        coords: [31.2001, 29.9187],
+                        context: "Mamluk Empire port; met Sheikh who prophesied world travels",
+                        citation: "Sheikh Burhanuddin foretold the destiny of Ibn Battuta as a world traveller and told him: 'You must visit my brother Fariduddin in India, Rukonuddin in Sind, and Burhanuddin in China.'"
+                    },
+                    {
+                        name: "Cairo",
+                        coords: [30.0444, 31.2357],
+                        context: "Mamluk capital; major transit hub",
+                        citation: "After spending about a month in Cairo, he embarked on the first of many detours within the relative safety of Mamluk territory."
+                    },
+                    {
+                        name: "Damascus",
+                        coords: [33.5138, 36.2765],
+                        context: "Mamluk Syria; major scholarly center",
+                        citation: "Damascus surpasses all other cities in beauty, and no description, however full, can do justice to its charms."
+                    },
+                    {
+                        name: "Mecca",
+                        coords: [21.4225, 39.8262],
+                        context: "Hajj destination; visited multiple times",
+                        citation: "The holy sanctuary - pilgrimage completed 1326"
+                    }
+                ]
+            },
+            {
+                id: 'east_africa',
+                name: "East African Coast",
+                dates: "1330-1332",
+                color: "#3498db",
+                description: "Red Sea → Swahili Coast trading cities",
+                places: [
+                    {
+                        name: "Mogadishu",
+                        coords: [2.0469, 45.3182],
+                        context: "Somali coast; prosperous trading city",
+                        citation: "A large town with enormous markets and wealthy merchants. The people are very trustworthy."
+                    },
+                    {
+                        name: "Mombasa",
+                        coords: [-4.0435, 39.6682],
+                        context: "Swahili city-state; Indian Ocean trade",
+                        citation: "Mombasa is a large island... The people are Shafi'i Muslims, religious and chaste. Their mosques are strongly constructed of wood."
+                    },
+                    {
+                        name: "Kilwa",
+                        coords: [-8.9569, 39.5125],
+                        context: "Sultanate of Kilwa; gold trade center",
+                        citation: "Kilwa is a large town on the coast... amongst the most beautiful of cities and elegantly built. The greater part of its inhabitants are Zanj, jet-black in colour."
+                    }
+                ]
+            },
+            {
+                id: 'anatolia_golden_horde',
+                name: "Anatolia & Golden Horde",
+                dates: "1332-1334",
+                color: "#f39c12",
+                description: "Through Seljuk territories to the Mongol Khanate",
+                places: [
+                    {
+                        name: "Alanya",
+                        coords: [36.5437, 31.9982],
+                        context: "Seljuk Anatolia; hospitable Christians",
+                        citation: "We traveled on the sea for ten nights, and the Christians treated us honorably and took no passage money from us... This country is one of the finest in the world."
+                    },
+                    {
+                        name: "Constantinople",
+                        coords: [41.0082, 28.9784],
+                        context: "Byzantine Empire capital",
+                        citation: "The city is divided into two parts separated by a great river... one part is called Istambol and is inhabited by the Muslims; the other is Galata and is inhabited by the Franks."
+                    },
+                    {
+                        name: "New Sarai",
+                        coords: [48.5, 45.3],
+                        context: "Capital of Golden Horde; Mongol territory",
+                        citation: "At every halt the Turks loose their horses, oxen and camels and drive them out to pasture at liberty, night or day, without shepherds. This is due to the severity of their laws against theft. Any person found in possession of a stolen horse is obliged to restore it with nine others."
+                    }
+                ]
+            },
+            {
+                id: 'india_china',
+                name: "India & China",
+                dates: "1341-1347",
+                color: "#9b59b6",
+                description: "Delhi Sultanate service; voyage to China",
+                places: [
+                    {
+                        name: "Delhi",
+                        coords: [28.7041, 77.1025],
+                        context: "Delhi Sultanate; served Sultan Muhammad bin Tughluq as qadi",
+                        citation: "The Sultan of India is Sultan Muhammad Shah, son of Ghiyath al-Din Tughluq. The sultan is most generous with gifts and very bloodthirsty."
+                    },
+                    {
+                        name: "Calicut",
+                        coords: [11.2588, 75.7804],
+                        context: "Major spice trade port; Hindu Zamorin ruler",
+                        citation: "Calicut is one of the chief ports in Malabar... The king is an infidel, but he governs justly. The Muslims are honored in his country."
+                    },
+                    {
+                        name: "Quanzhou",
+                        coords: [24.8740, 118.6757],
+                        context: "Yuan Dynasty China; major port",
+                        citation: "Zayton is a huge city. In it are manufactured the flowered silks called zaituniya... The harbour is one of the largest in the world."
+                    }
+                ]
+            },
+            {
+                id: 'spain_mali',
+                name: "Spain & Mali",
+                dates: "1349-1354",
+                color: "#16a085",
+                description: "Final journeys: Iberian Peninsula and West Africa",
+                places: [
+                    {
+                        name: "Granada",
+                        coords: [37.1773, -3.5986],
+                        context: "Nasrid Emirate; last Muslim kingdom in Iberia",
+                        citation: "Granada is the capital of Andalusia and the bride of its cities. Its environs have not their equal in any country in the world."
+                    },
+                    {
+                        name: "Ceuta",
+                        coords: [35.8894, -5.3213],
+                        context: "Marinid Morocco; later referenced in Spanish embassy text (1766)",
+                        citation: "There were 2,000 criminals and law-breakers from Spain: the custom of the Spaniards was to exile to Ceuta, Melilla, Oran all the thieves and highway robbers. The length of their punishment depended on their crimes."
+                    },
+                    {
+                        name: "Timbuktu",
+                        coords: [16.7666, -3.0026],
+                        context: "Mali Empire; trans-Saharan trade hub",
+                        citation: "Then I traveled to the city of Timbuktu... The inhabitants are rich and have many properties in gold and other valuables."
+                    },
+                    {
+                        name: "Gao",
+                        coords: [16.2833, -0.0333],
+                        context: "Mali Empire; Niger River port",
+                        citation: "After spending a month in Gao, Ibn Battuta set off with a large caravan for the oasis of Takedda, receiving a message from the Sultan of Morocco commanding him to return home."
+                    }
+                ]
+            }
+        ];
+
+        // Additional locations from Spanish Embassy text (1766) - showing continuity of mobility policies
+        const spanishEmbassyLocations = [
+            {
+                name: "Toledo",
+                coords: [39.8628, -4.0273],
+                year: 1780,
+                context: "Moroccan embassy; restricted itineraries",
+                citation: "Ambassadors in Spain were given specific itineraries from which they could not deviate, and they always had guards with them, partly to make sure they did not."
+            },
+            {
+                name: "Madrid",
+                coords: [40.4168, -3.7038],
+                year: 1766,
+                context: "Captive negotiations; diplomatic protocol",
+                citation: "Our master, commander of the faithful, expressed his desire to liberate Muslim captives (held in Spain) and mentioned the alms he had sent with us to them... During our stay in Madrid, the king always inquired after us."
+            },
+            {
+                name: "Segovia",
+                coords: [40.9429, -4.1088],
+                year: 1766,
+                context: "Muslim captives detained far from coast",
+                citation: "We left Madrid toward Segovia to see the Muslim captives. They had been sent there to put a distance between them and the sea lest they escape... The despot says he will need others with whom to ransom his own (captives in Algiers)."
+            },
+            {
+                name: "Cádiz",
+                coords: [36.5297, -6.2924],
+                year: 1766,
+                context: "Port arrival; official welcoming ceremony",
+                citation: "On the shore, we found the governor, the judge, and all officials in the service of their sultan, men and women, standing to welcome us."
+            },
+            {
+                name: "Seville",
+                coords: [37.3891, -5.9845],
+                year: 1766,
+                context: "Grand reception with 200 coaches",
+                citation: "About 200 coaches belonging to its local inhabitants came out to meet us, along with numberless men and women. The deputy governor welcomed us, showing much joy at our arrival."
+            },
+            {
+                name: "Córdoba",
+                coords: [37.8882, -4.7794],
+                year: 1766,
+                context: "Jewish entry restrictions",
+                citation: "It was known that no Jew could enter the country, which was why he would be punished. But if a Jew desired to enter Spain and did not hide his religion, they might give him a pass especially if he was a rich merchant. But they would keep him under military surveillance."
+            },
+            {
+                name: "Écija",
+                coords: [37.5420, -5.0830],
+                year: 1766,
+                context: "Anti-banditry settlement program",
+                citation: "This region had been infested with thieves and highway robbers... the despot ordered the building of houses on both sides of the road. He gave inhabitants goats, chicken, seeds for cultivation, and an ox for plowing. After eight years, the house became their own."
+            }
+        ];
+
+        // Initialize map
+        const map = L.map('map').setView([25, 35], 3);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        let activeJourneys = new Set(['hajj_1325']);
+        let routeLayers = {};
+
+        // Create journey buttons
+        const journeyButtons = document.getElementById('journeyButtons');
+        const legendContent = document.getElementById('legendContent');
+
+        journeys.forEach(journey => {
+            // Create button
+            const btn = document.createElement('div');
+            btn.className = 'journey-btn' + (activeJourneys.has(journey.id) ? ' active' : '');
+            btn.innerHTML = `
+                <div class="journey-btn-title">${journey.name}</div>
+                <div class="journey-btn-dates">${journey.dates}</div>
+            `;
+            btn.onclick = () => toggleJourney(journey.id, btn);
+            journeyButtons.appendChild(btn);
+
+            // Add to legend
+            const legendItem = document.createElement('div');
+            legendItem.className = 'legend-item';
+            legendItem.innerHTML = `
+                <div class="legend-line" style="background: ${journey.color}"></div>
+                <span>${journey.name}</span>
+            `;
+            legendContent.appendChild(legendItem);
+
+            // Create route layers
+            createRoute(journey);
+        });
+
+        function toggleJourney(journeyId, btn) {
+            if (activeJourneys.has(journeyId)) {
+                activeJourneys.delete(journeyId);
+                btn.classList.remove('active');
+                routeLayers[journeyId].forEach(layer => map.removeLayer(layer));
+            } else {
+                activeJourneys.add(journeyId);
+                btn.classList.add('active');
+                routeLayers[journeyId].forEach(layer => map.addLayer(layer));
+            }
+        }
+
+        function createRoute(journey) {
+            const layers = [];
+            const coords = journey.places.map(p => p.coords);
+
+            // Route line
+            const routeLine = L.polyline(coords, {
+                color: journey.color,
+                weight: 3,
+                opacity: 0.7,
+                dashArray: '5, 10'
+            });
+            layers.push(routeLine);
+
+            // Markers
+            journey.places.forEach((place, index) => {
+                const marker = L.circleMarker(place.coords, {
+                    radius: 7,
+                    fillColor: journey.color,
+                    color: 'white',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                });
+
+                const popupContent = `
+                    <div style="max-width: 350px;">
+                        <div class="popup-header">${place.name}</div>
+                        <div class="popup-context">${place.context}</div>
+                        <div class="popup-citation">"${place.citation}"</div>
+                        <div class="popup-meta">
+                            <strong>${journey.name}</strong> (${journey.dates})<br>
+                            Ibn Battuta's <em>Rihla</em>
+                        </div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+                layers.push(marker);
+            });
+
+            routeLayers[journey.id] = layers;
+        }
+
+        // Show initial route
+        routeLayers['hajj_1325'].forEach(layer => map.addLayer(layer));
+
+        // Add note about Spanish embassy continuity
+        const note = L.marker([37.3891, -5.9845], {
+            icon: L.divIcon({
+                className: 'custom-div-icon',
+                html: "<div style='background: #8b0000; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px; white-space: nowrap;'>1766 Spanish Embassy Route →</div>",
+                iconSize: [100, 20],
+                iconAnchor: [0, 10]
+            }),
+            opacity: 0.7
+        });
+
+        // Info popup about methodology
+        setTimeout(() => {
+            const infoBox = document.querySelector('.info-box');
+            if (infoBox) {
+                setTimeout(() => {
+                    infoBox.style.opacity = '0';
+                    infoBox.style.transition = 'opacity 1s';
+                    setTimeout(() => infoBox.remove(), 1000);
+                }, 5000);
+            }
+        }, 3000);
+    </script>
+</body>
+</html>
